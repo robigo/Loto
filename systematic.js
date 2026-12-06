@@ -10,6 +10,11 @@
   const details = document.getElementById('systematic-details');
   const list = document.getElementById('systematic-combinations');
   const checkResult = document.getElementById('systematic-check-result');
+  const regularForm = document.getElementById('systematic-regular-form');
+  const regularBudget = document.getElementById('systematic-regular-budget');
+  const regularResult = document.getElementById('systematic-regular-result');
+  const regularList = document.getElementById('systematic-regular-rows');
+  let regularPlan = null;
   const selected = new Set();
   const storageKey = 'loto.checkedSystematicTicket.v1';
   let strong = null;
@@ -30,9 +35,86 @@
     return result;
   }
 
+  function chooseRegularRows(rows, count) {
+    const candidates = rows.map(row => ({
+      row,
+      groups: row.map((_, skip) => row.filter((_, index) => index !== skip).join(','))
+    }));
+    const covered = new Set();
+    const uses = new Map();
+    const result = [];
+    while (result.length < count) {
+      let bestIndex = 0;
+      let bestScore = -Infinity;
+      candidates.forEach(({row, groups}, index) => {
+        const useCounts = row.map(number => uses.get(number) ?? 0);
+        const newNumbers = useCounts.filter(uses => uses === 0).length;
+        const newGroups = groups.filter(group => !covered.has(group)).length;
+        const totalUses = useCounts.reduce((sum, uses) => sum + uses, 0);
+        // Compare first-time number coverage, then new five-number groups, then balance.
+        const score = newNumbers * 7 + newGroups - totalUses / (6 * count);
+        if (score > bestScore) {
+          bestIndex = index;
+          bestScore = score;
+        }
+      });
+      const [{row, groups}] = candidates.splice(bestIndex, 1);
+      row.forEach(number => uses.set(number, (uses.get(number) ?? 0) + 1));
+      groups.forEach(group => covered.add(group));
+      result.push(row);
+    }
+    return result;
+  }
+
+  function rowText(row, draw) {
+    const text = `${row.join(', ')} · חזק: ${strong}`;
+    if (!draw) return text;
+    const matches = row.filter(number => draw.numbers.includes(number)).length;
+    return text + ` · התאמות: ${matches}/6 · ` +
+      (strong === draw.strong ? 'המספר החזק תואם ✓' : 'המספר החזק לא תואם');
+  }
+
+  function regularKey(numbers) {
+    return `${size.value}:${numbers.join(',')}:${strong}`;
+  }
+
+  function renderRegular(numbers, draw) {
+    if (!regularForm) return;
+    if (regularPlan && regularPlan.key !== regularKey(numbers)) regularPlan = null;
+    regularList.replaceChildren();
+    regularResult.textContent = '';
+    if (!regularPlan) return;
+    const {rows} = regularPlan;
+    regularResult.textContent = `${rows.length} שורות שונות · ${rows.length * 3} ₪, ללא Extra.`;
+    rows.forEach(row => {
+      const item = document.createElement('li');
+      item.textContent = rowText(row, draw);
+      regularList.appendChild(item);
+    });
+  }
+
+  regularBudget?.addEventListener('input', () => {
+    regularPlan = null;
+    renderRegular([], null);
+  });
+
+  regularForm?.addEventListener('submit', event => {
+    event.preventDefault();
+    const numbers = [...selected].sort((a, b) => a - b);
+    if (numbers.length !== Number(size.value) || strong === null) {
+      regularResult.textContent = 'בחרו את כל המספרים לסוג הטופס ומספר חזק לפני בניית הטופס הרגיל.';
+      return;
+    }
+    if (!regularBudget.reportValidity()) return;
+    const count = Math.floor(regularBudget.valueAsNumber / 6) * 2;
+    regularPlan = {key: regularKey(numbers), rows: chooseRegularRows(combinations(numbers), count)};
+    renderRegular(numbers, checkedDraw);
+  });
+
   function render(draw = null) {
     const target = Number(size.value);
     const numbers = [...selected].sort((a, b) => a - b);
+    renderRegular(numbers, draw);
     numberGrid.querySelectorAll('button').forEach(button => {
       const number = Number(button.dataset.number);
       const matched = Boolean(draw && selected.has(number) && draw.numbers.includes(number));
@@ -60,12 +142,7 @@
     const rows = combinations(numbers);
     rows.forEach(row => {
       const item = document.createElement('li');
-      item.textContent = `${row.join(', ')} · חזק: ${strong}`;
-      if (draw) {
-        const matches = row.filter(number => draw.numbers.includes(number)).length;
-        item.textContent += ` · התאמות: ${matches}/6 · ` +
-          (strong === draw.strong ? 'המספר החזק תואם ✓' : 'המספר החזק לא תואם');
-      }
+      item.textContent = rowText(row, draw);
       list.appendChild(item);
     });
     status.textContent = `טופס שיטתי ${target} מלא.`;
