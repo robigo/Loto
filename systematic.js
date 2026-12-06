@@ -13,6 +13,7 @@
   const selected = new Set();
   const storageKey = 'loto.checkedSystematicTicket.v1';
   let strong = null;
+  let checkedDraw = null;
   const format = new Intl.NumberFormat('he-IL');
 
   function combinations(numbers) {
@@ -95,7 +96,7 @@
         }
         selected.add(number);
       }
-      render();
+      updateComparison();
     });
     return button;
   }
@@ -106,11 +107,11 @@
     const target = Number(size.value);
     if (selected.size > target) {
       // Keep the user's choices and ask which ones to remove.
-      render();
+      updateComparison();
       status.textContent = `נבחרו ${selected.size} מספרים. יש לבטל ${selected.size - target} מספרים כדי להשלים שיטתי ${target}.`;
       return;
     }
-    render();
+    updateComparison();
   });
   document.getElementById('systematic-fixed').addEventListener('click', () => {
     const fixed = window.lotoForm.getFixedDraw();
@@ -121,7 +122,7 @@
     selected.clear();
     fixed.numbers.forEach(number => selected.add(number));
     strong = fixed.strong;
-    render();
+    updateComparison();
   });
   document.getElementById('systematic-random').addEventListener('click', () => {
     const pool = Array.from({length: 37}, (_, i) => i + 1);
@@ -132,11 +133,12 @@
     selected.clear();
     pool.slice(0, Number(size.value)).forEach(number => selected.add(number));
     strong = Math.floor(Math.random() * 7) + 1;
-    render();
+    updateComparison();
   });
   document.getElementById('systematic-clear').addEventListener('click', () => {
     selected.clear();
     strong = null;
+    checkedDraw = null;
     try { localStorage.removeItem(storageKey); } catch {}
     render();
   });
@@ -152,13 +154,19 @@
       checkResult.textContent = 'לא ניתן לבדוק התאמות: תוצאת ההגרלה האחרונה עדיין לא נטענה. יש לרענן ולנסות שוב.';
       return;
     }
-    render(draw);
+    checkedDraw = draw;
+    updateComparison();
+  });
+
+  function updateComparison() {
+    render(checkedDraw);
+    if (!checkedDraw || selected.size !== Number(size.value) || strong === null) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({numbers: [...selected], strong, draw}));
+      localStorage.setItem(storageKey, JSON.stringify({numbers: [...selected], strong, draw: checkedDraw}));
     } catch {
       checkResult.textContent += ' לא ניתן לשמור את הבדיקה בדפדפן הזה.';
     }
-  });
+  }
 
   function restoreCheckedTicket() {
     let saved;
@@ -182,6 +190,7 @@
     return draw;
   }
 
-  render(restoreCheckedTicket());
+  checkedDraw = restoreCheckedTicket();
+  render(checkedDraw);
 })();
 
