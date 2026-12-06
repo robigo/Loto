@@ -230,6 +230,17 @@ footer {
     <summary>הצג את כל הצירופים</summary>
     <ol id="systematic-combinations" class="systematic-combinations"></ol>
   </details>
+  <details class="frequency-note" id="systematic-coverage">
+    <summary>בניית טפסי שיטתי 12 לפי תקציב</summary>
+    <p>הכלי מחפש קבוצות שמכסות כמה שיותר תוצאות שונות עם לפחות 5 פגיעות מתוך 6.</p>
+    <form id="coverage-form">
+      <label for="coverage-budget">תקציב ללוטו רגיל (₪)</label>
+      <input id="coverage-budget" type="number" min="2772" max="27720" step="1" value="2772" required>
+      <div class="tools"><button type="submit">בנה טפסים</button></div>
+    </form>
+    <p id="coverage-result" role="status" aria-live="polite"></p>
+    <ol id="coverage-tickets"></ol>
+  </details>
   <p class="frequency-note">הדמיה בלבד; הטופס אינו נשלח להגרלה. כל צירוף נוסף מגדיל גם את העלות ואינו מנבא תוצאות. המחיר מחושב לפי 3 ₪ לצירוף בלוטו רגיל, ללא Extra, לפי <a href="https://www.pais.co.il/info/lotto-how-to-play.aspx" target="_blank" rel="noopener noreferrer">הנחיות מפעל הפיס</a>. המחיר המחייב הוא בנקודת המכירה.</p>
 </section>
 
@@ -505,6 +516,103 @@ function restoreCheckedTicket() {
 
 restoreCheckedTicket();
 
+</script>
+<script>
+(function setupSystematicCoverage() {
+  const price = 2772;
+  const totalDraws = 2324784;
+  const outcomesPerTicket = 20724;
+  const numbers = Array.from({length: 37}, (_, i) => i + 1);
+  const form = document.getElementById('coverage-form');
+  const result = document.getElementById('coverage-result');
+  const list = document.getElementById('coverage-tickets');
+  const format = new Intl.NumberFormat('he-IL');
+  const percent = new Intl.NumberFormat('he-IL', {style: 'percent', maximumFractionDigits: 3});
+
+  function randomTicket() {
+    const pool = [...numbers];
+    for (let i = 0; i < 12; i++) {
+      const j = i + Math.floor(Math.random() * (pool.length - i));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, 12).sort((a, b) => a - b);
+  }
+
+  function coveredDraws(ticket) {
+    const outside = numbers.filter(number => !ticket.includes(number));
+    const outcomes = [];
+    const chosen = [];
+    function visit(start) {
+      if (chosen.length === 5) {
+        // Insert the sixth ball into a sorted five-ball prefix and encode in base 38.
+        for (const ball of outside) {
+          let key = 0;
+          let inserted = false;
+          for (const number of chosen) {
+            if (!inserted && ball < number) {
+              key = key * 38 + ball;
+              inserted = true;
+            }
+            key = key * 38 + number;
+          }
+          outcomes.push(inserted ? key : key * 38 + ball);
+        }
+        // Each result with six hits is emitted only from its five smallest balls.
+        const prefix = chosen.reduce((key, number) => key * 38 + number, 0);
+        for (let i = start; i < ticket.length; i++) outcomes.push(prefix * 38 + ticket[i]);
+        return;
+      }
+      for (let i = start; i <= ticket.length - (5 - chosen.length); i++) {
+        chosen.push(ticket[i]);
+        visit(i + 1);
+        chosen.pop();
+      }
+    }
+    visit(0);
+    return outcomes;
+  }
+
+  function buildTickets(count) {
+    const covered = new Set();
+    const tickets = [];
+    for (let i = 0; i < count; i++) {
+      let bestAdded = -1;
+      let bestTicket;
+      let bestOutcomes;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const ticket = randomTicket();
+        const outcomes = coveredDraws(ticket);
+        const added = outcomes.reduce((sum, key) => sum + Number(!covered.has(key)), 0);
+        if (added > bestAdded) {
+          bestAdded = added;
+          bestTicket = ticket;
+          bestOutcomes = outcomes;
+        }
+        if (added === outcomesPerTicket) break;
+      }
+      bestOutcomes.forEach(key => covered.add(key));
+      tickets.push({numbers: bestTicket, strong: 1 + Math.floor(Math.random() * 7)});
+    }
+    return {tickets, covered: covered.size};
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const budget = Number(document.getElementById('coverage-budget').value);
+    if (!Number.isInteger(budget) || budget < price || budget > 10 * price) return;
+    const count = Math.floor(budget / price);
+    const {tickets, covered} = buildTickets(count);
+    const items = tickets.map(ticket => {
+      const item = document.createElement('li');
+      item.textContent = ticket.numbers.join(', ') + ' · חזק ' + ticket.strong;
+      return item;
+    });
+    list.replaceChildren(...items);
+    result.textContent = count + ' טפסים · עלות ' + format.format(count * price) +
+      ' ₪ · סיכוי של ' + percent.format(covered / totalDraws) +
+      ' שלפחות טופס אחד יתפוס 5 מספרים רגילים או יותר. הסיכוי לפרס בסכום מסוים תלוי גם בחזק ובטבלת הפרסים.';
+  });
+})();
 </script>
 </body>
 </html>
