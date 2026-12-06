@@ -399,15 +399,18 @@ window.lotoForm = {
       draw.numbers.some(n => !Number.isInteger(n) || n < 1 || n > 37) ||
       !Number.isInteger(draw.strong) || draw.strong < 1 || draw.strong > 7
     )) throw new Error('Invalid ticket data');
-    resetComparison();
     draws.forEach((draw, drawIndex) => {
       const index = drawIndex + 1;
       states[index].numbers = new Set(draw.numbers);
       states[index].strong = draw.strong;
       states[index].source = draw.source;
-      render(index);
     });
-    message.textContent = description;
+    if (latestDraw) {
+      compareTicket(description);
+    } else {
+      resetComparison();
+      message.textContent = description;
+    }
   }
 };
 
@@ -423,7 +426,7 @@ document.getElementById('clear').addEventListener('click', () => {
   message.textContent = 'טבלאות 2–14 נוקו. הטבלה הראשונה נשמרה.';
 });
 
-document.getElementById('validate').addEventListener('click', () => {
+function compareTicket(description = '') {
   if (!latestDraw) {
     message.textContent = 'לא ניתן לבדוק התאמות: תוצאת ההגרלה האחרונה עדיין לא נטענה. יש לרענן ולנסות שוב.';
     return;
@@ -440,12 +443,15 @@ document.getElementById('validate').addEventListener('click', () => {
     render(index);
   });
   message.textContent =
+    (description ? `${description} ` : '') +
     `נבדק מול הגרלה ${latestDraw.id} מ־${latestDraw.date.split('-').reverse().join('/')}: ` +
     `${complete} טבלאות מלאות` +
     (partial ? `, ${partial} טבלאות חלקיות (יש להשלים)` : '') +
     `. נמצאו התאמות ב־${matchedTables} טבלאות. מספרים תואמים מסומנים בירוק וב־✓. ` +
     'זו השוואת מספרים בלבד, לא אישור זכייה.';
-});
+}
+
+document.getElementById('validate').addEventListener('click', () => compareTicket());
 
 </script>
 </body>
