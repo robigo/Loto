@@ -11,6 +11,7 @@
   const list = document.getElementById('systematic-combinations');
   const checkResult = document.getElementById('systematic-check-result');
   const selected = new Set();
+  const storageKey = 'loto.checkedSystematicTicket.v1';
   let strong = null;
   const format = new Intl.NumberFormat('he-IL');
 
@@ -136,6 +137,7 @@
   document.getElementById('systematic-clear').addEventListener('click', () => {
     selected.clear();
     strong = null;
+    try { localStorage.removeItem(storageKey); } catch {}
     render();
   });
   document.getElementById('systematic-validate').addEventListener('click', () => {
@@ -151,7 +153,35 @@
       return;
     }
     render(draw);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({numbers: [...selected], strong, draw}));
+    } catch {
+      checkResult.textContent += ' לא ניתן לשמור את הבדיקה בדפדפן הזה.';
+    }
   });
-  render();
+
+  function restoreCheckedTicket() {
+    let saved;
+    try {
+      saved = JSON.parse(localStorage.getItem(storageKey));
+    } catch {
+      return null;
+    }
+    if (!saved) return null;
+    const {numbers, strong: savedStrong, draw} = saved;
+    if (!Array.isArray(numbers) || numbers.length < 8 || numbers.length > 12 ||
+      new Set(numbers).size !== numbers.length ||
+      numbers.some(number => !Number.isInteger(number) || number < 1 || number > 37) ||
+      !Number.isInteger(savedStrong) || savedStrong < 1 || savedStrong > 7 ||
+      !draw || typeof draw.id !== 'string' || typeof draw.date !== 'string' ||
+      !Array.isArray(draw.numbers) || draw.numbers.length !== 6
+    ) return null;
+    size.value = String(numbers.length);
+    numbers.forEach(number => selected.add(number));
+    strong = savedStrong;
+    return draw;
+  }
+
+  render(restoreCheckedTicket());
 })();
 
