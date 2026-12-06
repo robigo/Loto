@@ -242,13 +242,22 @@ footer {
     <ol id="systematic-regular-rows" class="systematic-combinations"></ol>
   </details>
   <details class="frequency-note" id="systematic-coverage">
-    <summary>בניית טפסי שיטתי 12 לפי תקציב · גרסה 1.1</summary>
+    <summary>בניית טפסים שיטתיים לפי תקציב · גרסה 1.2</summary>
     <p>הכלי מחפש קבוצות שמכסות כמה שיותר תוצאות שונות עם לפחות 5 פגיעות מתוך 6.</p>
     <form id="coverage-form">
+      <label for="coverage-size">סוג הטופס לבנייה</label>
+      <select id="coverage-size">
+        <option value="8">שיטתי 8 · 28 צירופים לטופס</option>
+        <option value="9">שיטתי 9 · 84 צירופים לטופס</option>
+        <option value="10">שיטתי 10 · 210 צירופים לטופס</option>
+        <option value="11">שיטתי 11 · 462 צירופים לטופס</option>
+        <option value="12" selected>שיטתי 12 · 924 צירופים לטופס</option>
+      </select>
       <label for="coverage-budget">תקציב ללוטו רגיל (₪)</label>
       <input id="coverage-budget" type="number" min="2772" max="27720" step="1" value="2772" required>
       <div class="tools"><button type="submit">בנה טפסים</button></div>
     </form>
+    <p id="coverage-limits"></p>
     <p id="coverage-result" role="status" aria-live="polite"></p>
     <ol id="coverage-tickets"></ol>
   </details>
@@ -530,23 +539,52 @@ restoreCheckedTicket();
 </script>
 <script>
 (function setupSystematicCoverage() {
-  const price = 2772;
+  const pricePerRow = 3;
+  const maxTickets = 10;
   const totalDraws = 2324784;
-  const outcomesPerTicket = 20724;
   const numbers = Array.from({length: 37}, (_, i) => i + 1);
   const form = document.getElementById('coverage-form');
+  const sizeInput = document.getElementById('coverage-size');
+  const budgetInput = document.getElementById('coverage-budget');
+  const limits = document.getElementById('coverage-limits');
   const result = document.getElementById('coverage-result');
   const list = document.getElementById('coverage-tickets');
   const format = new Intl.NumberFormat('he-IL');
   const percent = new Intl.NumberFormat('he-IL', {style: 'percent', maximumFractionDigits: 3});
 
-  function randomTicket() {
+  function choose(n, k) {
+    let result = 1;
+    for (let i = 1; i <= k; i++) {
+      result = result * (n - i + 1) / i;
+    }
+    return result;
+  }
+
+  function updateBudgetLimits() {
+    const price = pricePerRow * choose(Number(sizeInput.value), 6);
+    budgetInput.min = String(price);
+    budgetInput.max = String(maxTickets * price);
+    budgetInput.value = String(Math.min(maxTickets * price, Math.max(price, budgetInput.valueAsNumber || price)));
+    limits.textContent = `עלות לטופס אחד ${format.format(price)} ₪ · עד ${maxTickets} טפסים.`;
+    clearPlan();
+  }
+
+  function clearPlan() {
+    list.replaceChildren();
+    result.textContent = '';
+  }
+
+  sizeInput.addEventListener('change', updateBudgetLimits);
+  budgetInput.addEventListener('input', clearPlan);
+  updateBudgetLimits();
+
+  function randomTicket(size) {
     const pool = [...numbers];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < size; i++) {
       const j = i + Math.floor(Math.random() * (pool.length - i));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    return pool.slice(0, 12).sort((a, b) => a - b);
+    return pool.slice(0, size).sort((a, b) => a - b);
   }
 
   function coveredDraws(ticket) {
@@ -583,7 +621,7 @@ restoreCheckedTicket();
     return outcomes;
   }
 
-  function buildTickets(count) {
+  function buildTickets(size, count) {
     const covered = new Set();
     const tickets = [];
     for (let i = 0; i < count; i++) {
@@ -591,7 +629,7 @@ restoreCheckedTicket();
       let bestTicket;
       let bestOutcomes;
       for (let attempt = 0; attempt < 20; attempt++) {
-        const ticket = randomTicket();
+        const ticket = randomTicket(size);
         const outcomes = coveredDraws(ticket);
         const added = outcomes.reduce((sum, key) => sum + Number(!covered.has(key)), 0);
         if (added > bestAdded) {
@@ -599,7 +637,7 @@ restoreCheckedTicket();
           bestTicket = ticket;
           bestOutcomes = outcomes;
         }
-        if (added === outcomesPerTicket) break;
+        if (added === outcomes.length) break;
       }
       bestOutcomes.forEach(key => covered.add(key));
       tickets.push({numbers: bestTicket, strong: 1 + Math.floor(Math.random() * 7)});
@@ -609,17 +647,19 @@ restoreCheckedTicket();
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const budget = Number(document.getElementById('coverage-budget').value);
-    if (!Number.isInteger(budget) || budget < price || budget > 10 * price) return;
+    const size = Number(sizeInput.value);
+    const price = pricePerRow * choose(size, 6);
+    const budget = budgetInput.valueAsNumber;
+    if (!Number.isInteger(budget) || budget < price || budget > maxTickets * price) return;
     const count = Math.floor(budget / price);
-    const {tickets, covered} = buildTickets(count);
+    const {tickets, covered} = buildTickets(size, count);
     const items = tickets.map(ticket => {
       const item = document.createElement('li');
       item.textContent = ticket.numbers.join(', ') + ' · חזק ' + ticket.strong;
       return item;
     });
     list.replaceChildren(...items);
-    result.textContent = count + ' טפסים · עלות ' + format.format(count * price) +
+    result.textContent = count + ' טפסי שיטתי ' + size + ' · עלות ' + format.format(count * price) +
       ' ₪ · סיכוי של ' + percent.format(covered / totalDraws) +
       ' שלפחות טופס אחד יתפוס 5 מספרים רגילים או יותר. הסיכוי לפרס בסכום מסוים תלוי גם בחזק ובטבלת הפרסים.';
   });
