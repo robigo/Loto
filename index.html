@@ -118,7 +118,7 @@ footer {
 <script src="frequency.js" defer></script>
 <script src="ticket-diversity.js?v=public-systematic-20261102" defer></script>
 <script src="draw-generator.js?v=public-systematic-20261102" defer></script>
-<script src="systematic.js?v=live-comparison-20261206" defer></script>
+<script src="systematic.js?v=regular-budget-1.0" defer></script>
 </head>
 <body>
 <header>
@@ -229,6 +229,17 @@ footer {
   <details id="systematic-details" hidden>
     <summary>הצג את כל הצירופים</summary>
     <ol id="systematic-combinations" class="systematic-combinations"></ol>
+  </details>
+  <details class="frequency-note" id="systematic-regular">
+    <summary>בניית טופס רגיל לפי תקציב</summary>
+    <p>הטופס משתמש במספרים שבחרת למעלה ובאותו מספר חזק בכל שורה. אפשר ליצור 2 עד 14 שורות, בכפולות של 2.</p>
+    <form id="systematic-regular-form">
+      <label for="systematic-regular-budget">תקציב לטופס רגיל (₪)</label>
+      <input id="systematic-regular-budget" type="number" min="6" max="42" step="1" value="30" required>
+      <div class="tools"><button type="submit">בנה טופס רגיל</button></div>
+    </form>
+    <p id="systematic-regular-result" role="status" aria-live="polite"></p>
+    <ol id="systematic-regular-rows" class="systematic-combinations"></ol>
   </details>
   <details class="frequency-note" id="systematic-coverage">
     <summary>בניית טפסי שיטתי 12 לפי תקציב · גרסה 1.1</summary>
