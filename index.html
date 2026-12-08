@@ -106,6 +106,7 @@ button:focus-visible {
   font-size: 10px; color: #6e5252;
 }
 .panel[data-complete="true"] .panel-status { color: #17663c; }
+#simulation-draw:disabled { opacity: .55; cursor: default; }
 #message {
   min-height: 24px; font-weight: bold; color: #9d202a;
 }
@@ -117,8 +118,8 @@ footer {
 <link rel="stylesheet" href="frequency.css?v=systematic-check-20261028">
 <script src="frequency.js" defer></script>
 <script src="ticket-diversity.js?v=public-systematic-20261102" defer></script>
-<script src="draw-generator.js?v=public-systematic-20261102" defer></script>
-<script src="systematic.js?v=regular-budget-1.0" defer></script>
+<script src="draw-generator.js?v=statistics-simulation-1" defer></script>
+<script src="systematic.js?v=statistics-simulation-1" defer></script>
 </head>
 <body>
 <header>
@@ -136,6 +137,7 @@ footer {
     <button type="button" id="new-tab" role="tab" aria-selected="false" aria-controls="ticket-panel" tabindex="-1">לא נמצאו בהיסטוריה</button>
     <button type="button" id="analysis-tab" role="tab" aria-selected="false" aria-controls="analysis-panel" tabindex="-1">ניתוח תדירות</button>
     <button type="button" id="systematic-tab" role="tab" aria-selected="false" aria-controls="systematic-panel" tabindex="-1">טופס שיטתי</button>
+    <button type="button" id="simulation-tab" role="tab" aria-selected="false" aria-controls="simulation-panel" tabindex="-1">הגרלה מדומה</button>
   </div>
   <button type="button" id="return-regular" class="draw-action" hidden>חזרה לטופס הרגיל</button>
   <p id="generator-status" role="status" aria-live="polite">טוען היסטוריית הגרלות…</p>
@@ -199,6 +201,37 @@ footer {
     </div>
   </div>
   <p class="frequency-note">טווח התאריכים העדכני מוצג מעל הטבלה. הניתוח מתחיל ב־2010 כדי לצמצם השפעה של שינויי כללים היסטוריים. תדירות בעבר אינה מנבאת את ההגרלה הבאה ואינה משנה את הסיכוי של מספר להופיע.</p>
+</section>
+
+<section id="simulation-panel" class="frequency" role="tabpanel" aria-labelledby="simulation-tab" hidden>
+  <h2>הגרלה מדומה</h2>
+  <p>המספרים נדגמים באקראי לפי תדירות הופעתם בהגרלות שבמאגר. ההדמיה אינה חיזוי של ההגרלה הבאה.</p>
+  <label for="simulation-period">תקופה לחישוב התדירות</label>
+  <select id="simulation-period">
+    <option value="100">100 ההגרלות האחרונות</option>
+    <option value="500" selected>500 ההגרלות האחרונות</option>
+    <option value="all">כל ההגרלות במתכונת הנוכחית, משנת 2010</option>
+  </select>
+  <div class="tools">
+    <button type="button" id="simulation-draw" disabled>צור הגרלה מדומה</button>
+  </div>
+  <p id="simulation-result" role="status" aria-live="polite">טוען את היסטוריית ההגרלות…</p>
+  <div id="simulation-actions" hidden>
+    <div class="tools">
+      <button type="button" id="simulation-regular">מלא 13 שורות בטופס הרגיל</button>
+    </div>
+    <label for="simulation-size">סוג הטופס השיטתי</label>
+    <select id="simulation-size">
+      <option value="8">שיטתי 8</option>
+      <option value="9">שיטתי 9</option>
+      <option value="10">שיטתי 10</option>
+      <option value="11">שיטתי 11</option>
+      <option value="12">שיטתי 12</option>
+    </select>
+    <div class="tools">
+      <button type="button" id="simulation-systematic">מלא טופס שיטתי</button>
+    </div>
+  </div>
 </section>
 
 <section id="systematic-panel" class="frequency" role="tabpanel" aria-labelledby="systematic-tab" hidden>
@@ -426,19 +459,20 @@ window.lotoForm = {
     latestDraw = {...draw, numbers: [...draw.numbers]};
     if (!restoredTicket) resetComparison();
   },
-  fill(draws, description) {
+  fill(draws, description, {fromSimulation = false} = {}) {
     if (draws.length !== states.length - 1 || draws.some(draw =>
       draw.numbers.length !== 6 || new Set(draw.numbers).size !== 6 ||
       draw.numbers.some(n => !Number.isInteger(n) || n < 1 || n > 37) ||
       !Number.isInteger(draw.strong) || draw.strong < 1 || draw.strong > 7
     )) throw new Error('Invalid ticket data');
-    if (restoredTicket) {
+    if (restoredTicket && !fromSimulation) {
       restoredTicket = null;
       queueMicrotask(() => {
         document.getElementById('generator-status').textContent = 'הטופס שנבדק לאחרונה שוחזר.';
       });
       return;
     }
+    restoredTicket = null;
     draws.forEach((draw, drawIndex) => {
       const index = drawIndex + 1;
       states[index].numbers = new Set(draw.numbers);
@@ -446,7 +480,7 @@ window.lotoForm = {
       states[index].source = draw.source;
     });
     if (latestDraw) {
-      compareTicket(description);
+      compareTicket(description, latestDraw, !fromSimulation);
     } else {
       resetComparison();
       message.textContent = description;

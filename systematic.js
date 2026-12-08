@@ -267,6 +267,15 @@
     return draw;
   }
 
+  window.lotoForm.fillSystematicFromSimulation = ({numbers, strong: strongNumber}) => {
+    size.value = String(numbers.length);
+    selected.clear();
+    numbers.forEach(number => selected.add(number));
+    strong = strongNumber;
+    checkedDraw = null;
+    render();
+  };
+
   checkedDraw = restoreCheckedTicket();
   render(checkedDraw);
 })();
