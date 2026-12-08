@@ -118,7 +118,7 @@ footer {
 <script src="frequency.js" defer></script>
 <script src="ticket-diversity.js?v=public-systematic-20261102" defer></script>
 <script src="draw-generator.js?v=simulation-check-1" defer></script>
-<script src="systematic.js?v=simulation-check-1" defer></script>
+<script src="systematic.js?v=simulation-auto-check-1" defer></script>
 </head>
 <body>
 <header>
@@ -334,6 +334,10 @@ function makeButton(number, strong, tableIndex) {
     }
 
     state.source = '';
+    if (simulatedTicketDraw) {
+      compareTicket();
+      return;
+    }
     resetComparison();
     message.textContent =
       `טבלה ${tableIndex + 1}: נבחרו ${state.numbers.size} מתוך 6 מספרים` +
@@ -484,7 +488,7 @@ window.lotoForm = {
       states[index].strong = draw.strong;
       states[index].source = draw.source;
     });
-    if (latestDraw && !simulatedTicketDraw) {
+    if (simulatedTicketDraw || latestDraw) {
       compareTicket(description);
     } else {
       resetComparison();

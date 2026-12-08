@@ -275,8 +275,8 @@
     numbers.forEach(number => selected.add(number));
     strong = draw.strong;
     simulatedTicketDraw = draw;
-    checkedDraw = null;
-    render();
+    checkedDraw = draw;
+    updateComparison();
   };
 
   checkedDraw = restoreCheckedTicket();
