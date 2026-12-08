@@ -106,7 +106,6 @@ button:focus-visible {
   font-size: 10px; color: #6e5252;
 }
 .panel[data-complete="true"] .panel-status { color: #17663c; }
-#simulation-draw:disabled { opacity: .55; cursor: default; }
 #message {
   min-height: 24px; font-weight: bold; color: #9d202a;
 }
@@ -118,7 +117,7 @@ footer {
 <link rel="stylesheet" href="frequency.css?v=systematic-check-20261028">
 <script src="frequency.js" defer></script>
 <script src="ticket-diversity.js?v=public-systematic-20261102" defer></script>
-<script src="draw-generator.js?v=statistics-simulation-1" defer></script>
+<script src="draw-generator.js?v=random-simulation-1" defer></script>
 <script src="systematic.js?v=statistics-simulation-1" defer></script>
 </head>
 <body>
@@ -205,17 +204,11 @@ footer {
 
 <section id="simulation-panel" class="frequency" role="tabpanel" aria-labelledby="simulation-tab" hidden>
   <h2>הגרלה מדומה</h2>
-  <p>המספרים נדגמים באקראי לפי תדירות הופעתם בהגרלות שבמאגר. ההדמיה אינה חיזוי של ההגרלה הבאה.</p>
-  <label for="simulation-period">תקופה לחישוב התדירות</label>
-  <select id="simulation-period">
-    <option value="100">100 ההגרלות האחרונות</option>
-    <option value="500" selected>500 ההגרלות האחרונות</option>
-    <option value="all">כל ההגרלות במתכונת הנוכחית, משנת 2010</option>
-  </select>
+  <p>בכל הגרלה מדומה נבחרים באקראי 6 מספרים שונים מ־1 עד 37 ומספר חזק מ־1 עד 7. לכל מספר סיכוי שווה להיבחר בטווח שלו.</p>
   <div class="tools">
-    <button type="button" id="simulation-draw" disabled>צור הגרלה מדומה</button>
+    <button type="button" id="simulation-draw">צור הגרלה מדומה</button>
   </div>
-  <p id="simulation-result" role="status" aria-live="polite">טוען את היסטוריית ההגרלות…</p>
+  <p id="simulation-result" role="status" aria-live="polite">לחץ על ״צור הגרלה מדומה״ כדי לראות את המספרים שעלו.</p>
   <div id="simulation-actions" hidden>
     <div class="tools">
       <button type="button" id="simulation-regular">מלא 13 שורות בטופס הרגיל</button>
@@ -479,8 +472,8 @@ window.lotoForm = {
       states[index].strong = draw.strong;
       states[index].source = draw.source;
     });
-    if (latestDraw) {
-      compareTicket(description, latestDraw, !fromSimulation);
+    if (latestDraw && !fromSimulation) {
+      compareTicket(description);
     } else {
       resetComparison();
       message.textContent = description;
