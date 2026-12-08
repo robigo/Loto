@@ -12,7 +12,6 @@
   const returnButton = document.getElementById('return-regular');
   let activeMode = 'past';
   let fillTicket;
-  let showingSimulatedTicket = false;
 
   function selectTab(selected, refill = true) {
     tabs.forEach(tab => {
@@ -27,7 +26,7 @@
     analysis.hidden = !isAnalysis;
     systematic.hidden = !isSystematic;
     simulation.hidden = !isSimulation;
-    status.hidden = ticket.hidden || showingSimulatedTicket;
+    status.hidden = ticket.hidden || window.lotoForm.hasSimulatedTicket();
     returnButton.hidden = !ticket.hidden;
     if (!ticket.hidden) {
       activeMode = selected.id === 'past-tab' ? 'past' : 'new';
@@ -36,7 +35,7 @@
         ? 'טבלאות 2–14 מתמלאות מהגרלות עבר ללא צירופים כפולים ובניסיון לצמצם חפיפה, עם המספר החזק המקורי. אפשר לשנות ידנית או להגריל שוב.'
         : 'טבלאות 2–14 מתמלאות בצירופים שונים שלא נמצאו בכל ההגרלות בקובץ, ובפיזור מספרים חזקים. אפשר לשנות ידנית או להגריל שוב.';
       if (fillTicket && refill) fillTicket();
-      if (showingSimulatedTicket) {
+      if (window.lotoForm.hasSimulatedTicket()) {
         document.getElementById('mode-description').textContent =
           'טבלאות 2–14 מולאו במספרים מההגרלה המדומה. אפשר לערוך אותן ידנית או למלא מחדש לפי הלשונית.';
       }
@@ -81,7 +80,7 @@
     }
 
     drawButton.addEventListener('click', () => {
-      latestSimulation = createDraw();
+      latestSimulation = {...createDraw(), simulated: true};
       result.textContent = `המספרים שעלו: ${latestSimulation.numbers.join(', ')} · מספר חזק: ${latestSimulation.strong}`;
       actions.hidden = false;
     });
@@ -101,8 +100,7 @@
         result.textContent = 'לא הצלחנו ליצור מספיק שורות שונות. צור הגרלה מדומה חדשה ונסה שוב.';
         return;
       }
-      window.lotoForm.fill(rows, 'מולאו טבלאות 2–14 מההגרלה המדומה ומצירופים אקראיים נוספים. טבלה 1 נשמרה.', {fromSimulation: true});
-      showingSimulatedTicket = true;
+      window.lotoForm.fill(rows, 'מולאו טבלאות 2–14 מההגרלה המדומה ומצירופים אקראיים נוספים. טבלה 1 נשמרה.', {simulationDraw: latestSimulation});
       const tab = document.getElementById(activeMode === 'past' ? 'past-tab' : 'new-tab');
       selectTab(tab, false);
       tab.focus();
@@ -110,9 +108,9 @@
 
     document.getElementById('simulation-systematic').addEventListener('click', () => {
       if (!latestSimulation) return;
-      const {numbers, strong} = latestSimulation;
+      const {numbers} = latestSimulation;
       const extras = sampleNumbers(Number(size.value) - numbers.length, numbers);
-      window.lotoForm.fillSystematicFromSimulation({numbers: [...numbers, ...extras], strong});
+      window.lotoForm.fillSystematicFromSimulation([...numbers, ...extras], latestSimulation);
       const tab = document.getElementById('systematic-tab');
       selectTab(tab, false);
       tab.focus();
@@ -139,7 +137,6 @@
       `ההגרלה האחרונה במאגר: ${latest.id} · ${latest.date.split('-').reverse().join('/')} · מספרים: ${[...latest.numbers].sort((a, b) => a - b).join(', ')} · חזק: ${latest.strong}`;
 
     fillTicket = () => {
-      showingSimulatedTicket = false;
       status.hidden = false;
       try {
         const result = window.lotoDiversity.generate({
@@ -159,7 +156,7 @@
     });
     fillButton.disabled = false;
     status.textContent = `נטענו ${history.length.toLocaleString('he-IL')} הגרלות.`;
-    selectTab(tabs.find(tab => tab.getAttribute('aria-selected') === 'true'), !showingSimulatedTicket);
+    selectTab(tabs.find(tab => tab.getAttribute('aria-selected') === 'true'), !window.lotoForm.hasSimulatedTicket());
   } catch (error) {
     document.getElementById('latest-draw').textContent = 'לא ניתן לטעון את תוצאת ההגרלה האחרונה במאגר.';
     status.textContent = 'לא ניתן לטעון את ההיסטוריה. המילוי האוטומטי מושבת; אפשר למלא ידנית או לרענן ולנסות שוב.';

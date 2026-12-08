@@ -19,6 +19,7 @@
   const storageKey = 'loto.checkedSystematicTicket.v1';
   let strong = null;
   let checkedDraw = null;
+  let simulatedTicketDraw = null;
   const format = new Intl.NumberFormat('he-IL');
 
   function combinations(numbers) {
@@ -120,14 +121,14 @@
       const matched = Boolean(draw && selected.has(number) && draw.numbers.includes(number));
       button.setAttribute('aria-pressed', String(selected.has(number)));
       button.dataset.match = String(matched);
-      button.setAttribute('aria-label', `מספר ${number}` + (matched ? ' · תואם להגרלה האחרונה' : ''));
+      button.setAttribute('aria-label', `מספר ${number}` + (matched ? ` · תואם להגרלה ${draw.simulated ? 'המדומה' : 'האחרונה'}` : ''));
     });
     strongGrid.querySelectorAll('button').forEach(button => {
       const number = Number(button.dataset.number);
       const matched = Boolean(draw && strong === number && draw.strong === number);
       button.setAttribute('aria-pressed', String(strong === number));
       button.dataset.match = String(matched);
-      button.setAttribute('aria-label', `מספר חזק ${number}` + (matched ? ' · תואם להגרלה האחרונה' : ''));
+      button.setAttribute('aria-label', `מספר חזק ${number}` + (matched ? ` · תואם להגרלה ${draw.simulated ? 'המדומה' : 'האחרונה'}` : ''));
     });
     selection.textContent = `המספרים שנבחרו: ${numbers.join(', ') || 'טרם נבחרו'} · חזק: ${strong === null ? 'לא נבחר' : strong}`;
     list.replaceChildren();
@@ -150,7 +151,7 @@
     details.hidden = false;
     if (draw) {
       const matches = numbers.filter(number => draw.numbers.includes(number)).length;
-      checkResult.textContent = `נבדק מול הגרלה ${draw.id} מ־${draw.date.split('-').reverse().join('/')}: ` +
+      checkResult.textContent = `נבדק מול ${window.lotoForm.describeComparisonDraw(draw)}: ` +
         `${matches} מתוך 6 המספרים שעלו נמצאים בבחירה שלך. ` +
         (strong === draw.strong ? 'המספר החזק תואם ✓. ' : 'המספר החזק לא תואם. ') +
         'התאמות מסומנות בירוק; פירוט לכל צירוף מוצג ברשימה. זו השוואת מספרים בלבד, לא אישור זכייה.';
@@ -216,6 +217,7 @@
     selected.clear();
     strong = null;
     checkedDraw = null;
+    simulatedTicketDraw = null;
     try { localStorage.removeItem(storageKey); } catch {}
     render();
   });
@@ -225,7 +227,7 @@
       status.textContent += ' יש להשלים את הטופס לפני בדיקת התאמות.';
       return;
     }
-    const draw = window.lotoForm.getLatestDraw();
+    const draw = simulatedTicketDraw ?? window.lotoForm.getLatestDraw();
     if (!draw) {
       render();
       checkResult.textContent = 'לא ניתן לבדוק התאמות: תוצאת ההגרלה האחרונה עדיין לא נטענה. יש לרענן ולנסות שוב.';
@@ -258,20 +260,21 @@
       new Set(numbers).size !== numbers.length ||
       numbers.some(number => !Number.isInteger(number) || number < 1 || number > 37) ||
       !Number.isInteger(savedStrong) || savedStrong < 1 || savedStrong > 7 ||
-      !draw || typeof draw.id !== 'string' || typeof draw.date !== 'string' ||
-      !Array.isArray(draw.numbers) || draw.numbers.length !== 6
+      !window.lotoForm.isValidComparisonDraw(draw)
     ) return null;
     size.value = String(numbers.length);
     numbers.forEach(number => selected.add(number));
     strong = savedStrong;
+    if (draw.simulated) simulatedTicketDraw = draw;
     return draw;
   }
 
-  window.lotoForm.fillSystematicFromSimulation = ({numbers, strong: strongNumber}) => {
+  window.lotoForm.fillSystematicFromSimulation = (numbers, draw) => {
     size.value = String(numbers.length);
     selected.clear();
     numbers.forEach(number => selected.add(number));
-    strong = strongNumber;
+    strong = draw.strong;
+    simulatedTicketDraw = draw;
     checkedDraw = null;
     render();
   };

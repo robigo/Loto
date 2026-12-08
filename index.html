@@ -117,8 +117,8 @@ footer {
 <link rel="stylesheet" href="frequency.css?v=systematic-check-20261028">
 <script src="frequency.js" defer></script>
 <script src="ticket-diversity.js?v=public-systematic-20261102" defer></script>
-<script src="draw-generator.js?v=random-simulation-1" defer></script>
-<script src="systematic.js?v=statistics-simulation-1" defer></script>
+<script src="draw-generator.js?v=simulation-check-1" defer></script>
+<script src="systematic.js?v=simulation-check-1" defer></script>
 </head>
 <body>
 <header>
@@ -296,6 +296,7 @@ const message = document.getElementById('message');
 const states = [];
 let latestDraw = null;
 let comparisonDraw = null;
+let simulatedTicketDraw = null;
 const checkedTicketKey = 'loto.checkedTicket.v1';
 let restoredTicket = null;
 
@@ -406,7 +407,7 @@ function render(index) {
     button.setAttribute('aria-pressed', String(selected));
     button.dataset.match = String(Boolean(matched));
     button.setAttribute('aria-label',
-      `טבלה ${index + 1}, מספר ${number}` + (matched ? ' · תואם להגרלה האחרונה' : ''));
+      `טבלה ${index + 1}, מספר ${number}` + (matched ? ` · תואם להגרלה ${comparisonDraw.simulated ? 'המדומה' : 'האחרונה'}` : ''));
   });
 
   state.strongElement.querySelectorAll('button').forEach(button => {
@@ -416,7 +417,7 @@ function render(index) {
     button.setAttribute('aria-pressed', String(selected));
     button.dataset.match = String(Boolean(matched));
     button.setAttribute('aria-label',
-      `טבלה ${index + 1}, מספר חזק ${number}` + (matched ? ' · תואם להגרלה האחרונה' : ''));
+      `טבלה ${index + 1}, מספר חזק ${number}` + (matched ? ` · תואם להגרלה ${comparisonDraw.simulated ? 'המדומה' : 'האחרונה'}` : ''));
   });
 
   const complete = state.numbers.size === 6 && state.strong !== null;
@@ -427,7 +428,7 @@ function render(index) {
     (complete ? ' · הטבלה מלאה ✓' : '') +
     (state.source ? ' · ' + state.source : '') +
     (comparisonDraw
-      ? ` · התאמות להגרלה ${comparisonDraw.id}: ${[...state.numbers].filter(n => comparisonDraw.numbers.includes(n)).length}/6 · ` +
+      ? ` · התאמות להגרלה ${comparisonDraw.simulated ? 'המדומה' : comparisonDraw.id}: ${[...state.numbers].filter(n => comparisonDraw.numbers.includes(n)).length}/6 · ` +
         (state.strong === comparisonDraw.strong ? 'המספר החזק תואם ✓' : 'המספר החזק לא תואם') +
         (complete ? '' : ' · טבלה חלקית')
       : '');
@@ -441,24 +442,34 @@ window.lotoForm = {
   getLatestDraw() {
     return latestDraw ? {...latestDraw, numbers: [...latestDraw.numbers]} : null;
   },
-  setLatestDraw(draw) {
-    if (!draw || typeof draw.id !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(draw.date) ||
-      !Array.isArray(draw.numbers) || draw.numbers.length !== 6 ||
-      new Set(draw.numbers).size !== 6 ||
-      draw.numbers.some(n => !Number.isInteger(n) || n < 1 || n > 37) ||
-      !Number.isInteger(draw.strong) || draw.strong < 1 || draw.strong > 7
-    ) throw new Error('Invalid latest draw');
-    latestDraw = {...draw, numbers: [...draw.numbers]};
-    if (!restoredTicket) resetComparison();
+  isValidComparisonDraw(draw) {
+    return Boolean(draw &&
+      (draw.simulated === true || (typeof draw.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(draw.date))) &&
+      Array.isArray(draw.numbers) && draw.numbers.length === 6 &&
+      new Set(draw.numbers).size === 6 &&
+      draw.numbers.every(n => Number.isInteger(n) && n >= 1 && n <= 37) &&
+      Number.isInteger(draw.strong) && draw.strong >= 1 && draw.strong <= 7);
   },
-  fill(draws, description, {fromSimulation = false} = {}) {
+  describeComparisonDraw(draw) {
+    return draw.simulated
+      ? `ההגרלה המדומה (${draw.numbers.join(', ')} · חזק ${draw.strong})`
+      : `הגרלה ${draw.id} מ־${draw.date.split('-').reverse().join('/')}`;
+  },
+  hasSimulatedTicket() {
+    return simulatedTicketDraw !== null;
+  },
+  setLatestDraw(draw) {
+    if (!this.isValidComparisonDraw(draw) || draw.simulated) throw new Error('Invalid latest draw');
+    latestDraw = {...draw, numbers: [...draw.numbers]};
+    if (!restoredTicket && !simulatedTicketDraw) resetComparison();
+  },
+  fill(draws, description, {simulationDraw = null} = {}) {
     if (draws.length !== states.length - 1 || draws.some(draw =>
       draw.numbers.length !== 6 || new Set(draw.numbers).size !== 6 ||
       draw.numbers.some(n => !Number.isInteger(n) || n < 1 || n > 37) ||
       !Number.isInteger(draw.strong) || draw.strong < 1 || draw.strong > 7
     )) throw new Error('Invalid ticket data');
-    if (restoredTicket && !fromSimulation) {
+    if (restoredTicket && !simulationDraw) {
       restoredTicket = null;
       queueMicrotask(() => {
         document.getElementById('generator-status').textContent = 'הטופס שנבדק לאחרונה שוחזר.';
@@ -466,13 +477,14 @@ window.lotoForm = {
       return;
     }
     restoredTicket = null;
+    simulatedTicketDraw = simulationDraw;
     draws.forEach((draw, drawIndex) => {
       const index = drawIndex + 1;
       states[index].numbers = new Set(draw.numbers);
       states[index].strong = draw.strong;
       states[index].source = draw.source;
     });
-    if (latestDraw && !fromSimulation) {
+    if (latestDraw && !simulatedTicketDraw) {
       compareTicket(description);
     } else {
       resetComparison();
@@ -491,11 +503,12 @@ document.getElementById('clear').addEventListener('click', () => {
     render(index);
   });
   restoredTicket = null;
+  simulatedTicketDraw = null;
   try { localStorage.removeItem(checkedTicketKey); } catch {}
   message.textContent = 'טבלאות 2–14 נוקו. הטבלה הראשונה נשמרה.';
 });
 
-function compareTicket(description = '', draw = latestDraw, save = true) {
+function compareTicket(description = '', draw = simulatedTicketDraw ?? latestDraw, save = true) {
   if (!draw) {
     message.textContent = 'לא ניתן לבדוק התאמות: תוצאת ההגרלה האחרונה עדיין לא נטענה. יש לרענן ולנסות שוב.';
     return;
@@ -513,7 +526,7 @@ function compareTicket(description = '', draw = latestDraw, save = true) {
   });
   message.textContent =
     (description ? `${description} ` : '') +
-    `נבדק מול הגרלה ${draw.id} מ־${draw.date.split('-').reverse().join('/')}: ` +
+    `נבדק מול ${window.lotoForm.describeComparisonDraw(draw)}: ` +
     `${complete} טבלאות מלאות` +
     (partial ? `, ${partial} טבלאות חלקיות (יש להשלים)` : '') +
     `. נמצאו התאמות ב־${matchedTables} טבלאות. מספרים תואמים מסומנים בירוק וב־✓. ` +
@@ -541,8 +554,7 @@ function restoreCheckedTicket() {
     return;
   }
   if (!saved || !Array.isArray(saved.rows) || saved.rows.length !== states.length ||
-    !saved.draw || typeof saved.draw.id !== 'string' ||
-    typeof saved.draw.date !== 'string' || !Array.isArray(saved.draw.numbers) ||
+    !window.lotoForm.isValidComparisonDraw(saved.draw) ||
     saved.rows.some(row => !row || !Array.isArray(row.numbers) ||
       row.numbers.length > 6 || row.numbers.some(n => !Number.isInteger(n) || n < 1 || n > 37) ||
       (row.strong !== null && (!Number.isInteger(row.strong) || row.strong < 1 || row.strong > 7)))
@@ -557,7 +569,8 @@ function restoreCheckedTicket() {
     document.getElementById('past-tab').setAttribute('aria-selected', 'false');
     document.getElementById('new-tab').setAttribute('aria-selected', 'true');
   }
-  restoredTicket = saved;
+  if (saved.draw.simulated) simulatedTicketDraw = saved.draw;
+  else restoredTicket = saved;
   compareTicket('הבדיקה האחרונה שנשמרה שוחזרה.', saved.draw, false);
 }
 
