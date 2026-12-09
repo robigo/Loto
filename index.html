@@ -117,8 +117,8 @@ footer {
 <link rel="stylesheet" href="frequency.css?v=systematic-check-20261028">
 <script src="frequency.js" defer></script>
 <script src="ticket-diversity.js?v=public-systematic-20261102" defer></script>
-<script src="draw-generator.js?v=simulation-check-1" defer></script>
-<script src="systematic.js?v=simulation-auto-check-1" defer></script>
+<script src="draw-generator.js?v=independent-simulation-1" defer></script>
+<script src="systematic.js?v=independent-simulation-1" defer></script>
 </head>
 <body>
 <header>
@@ -168,7 +168,7 @@ footer {
   <footer>
     הדמיה עצמאית לשעשוע בלבד, ללא קשר למפעל הפיס.<br>
     הטופס אינו נשלח להגרלה ואינו מנבא תוצאות.<br>
-    גרסה ציבורית 1.0 · © 2026 Robigo Digital · כל הזכויות שמורות
+    גרסה ציבורית 1.1 · © 2026 Robigo Digital · כל הזכויות שמורות
   </footer>
 </main>
 <p class="mode-description frequency-note">ההשוואה להיסטוריה היא לפי ששת המספרים ללא חשיבות לסדר. במצב ״הוגרלו בעבר״ גם המספר החזק נלקח מאותה הגרלה, בטווח 1–7. במצב ״לא נמצאו״ המספר החזק מפוזר בין הטבלאות. המילוי האוטומטי מונע צירופים כפולים ומנסה לצמצם חפיפה בין הטבלאות, כולל מול הטבלה הראשונה. הפיזור אינו חיזוי ואינו מבטיח יותר פגיעות. מועד ההגרלה האחרונה במאגר מוצג בראש הדף; הנתונים מתרעננים לאחר פרסום עדכון למאגר. הופעה בעבר אינה מעידה שהיה זוכה בפרס ואינה משנה את הסיכוי בהגרלה הבאה.</p>
@@ -204,14 +204,14 @@ footer {
 
 <section id="simulation-panel" class="frequency" role="tabpanel" aria-labelledby="simulation-tab" hidden>
   <h2>הגרלה מדומה</h2>
-  <p>בכל הגרלה מדומה נבחרים באקראי 6 מספרים שונים מ־1 עד 37 ומספר חזק מ־1 עד 7. לכל מספר סיכוי שווה להיבחר בטווח שלו.</p>
+  <p>בכל הגרלה מדומה נבחרים באקראי 6 מספרים שונים מ־1 עד 37 ומספר חזק מ־1 עד 7. לכל מספר סיכוי שווה להיבחר בטווח שלו. במילוי אוטומטי הטופס נבנה קודם, ואז נערכת הגרלה חדשה ונבדקות ההתאמות.</p>
   <div class="tools">
     <button type="button" id="simulation-draw">צור הגרלה מדומה</button>
   </div>
   <p id="simulation-result" role="status" aria-live="polite">לחץ על ״צור הגרלה מדומה״ כדי לראות את המספרים שעלו.</p>
-  <div id="simulation-actions" hidden>
+  <div id="simulation-actions">
     <div class="tools">
-      <button type="button" id="simulation-regular">מלא 13 שורות בטופס הרגיל</button>
+      <button type="button" id="simulation-regular">מלא ובדוק טופס רגיל</button>
     </div>
     <label for="simulation-size">סוג הטופס השיטתי</label>
     <select id="simulation-size">
@@ -222,7 +222,7 @@ footer {
       <option value="12">שיטתי 12</option>
     </select>
     <div class="tools">
-      <button type="button" id="simulation-systematic">מלא טופס שיטתי</button>
+      <button type="button" id="simulation-systematic">מלא ובדוק טופס שיטתי</button>
     </div>
   </div>
 </section>
@@ -711,6 +711,7 @@ restoreCheckedTicket();
 </script>
 </body>
 </html>
+
 
 
 

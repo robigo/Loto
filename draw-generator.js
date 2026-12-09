@@ -37,7 +37,7 @@
       if (fillTicket && refill) fillTicket();
       if (window.lotoForm.hasSimulatedTicket()) {
         document.getElementById('mode-description').textContent =
-          'טבלאות 2–14 מולאו במספרים מההגרלה המדומה. אפשר לערוך אותן ידנית או למלא מחדש לפי הלשונית.';
+          'טבלאות 2–14 מולאו בצירופים אקראיים. אפשר לערוך אותן ידנית או למלא מחדש לפי הלשונית.';
       }
     }
   }
@@ -60,13 +60,11 @@
   function setupSimulation() {
     const drawButton = document.getElementById('simulation-draw');
     const result = document.getElementById('simulation-result');
-    const actions = document.getElementById('simulation-actions');
     const size = document.getElementById('simulation-size');
-    let latestSimulation = null;
     const numbersPool = Array.from({length: 37}, (_, index) => index + 1);
 
-    function sampleNumbers(count, excluded = []) {
-      const pool = numbersPool.filter(number => !excluded.includes(number));
+    function sampleNumbers(count) {
+      const pool = [...numbersPool];
       const picked = [];
       for (let i = 0; i < count; i++) {
         const index = Math.floor(Math.random() * pool.length);
@@ -79,38 +77,38 @@
       return {numbers: sampleNumbers(6), strong: Math.floor(Math.random() * 7) + 1};
     }
 
-    drawButton.addEventListener('click', () => {
-      latestSimulation = {...createDraw(), simulated: true};
-      result.textContent = `המספרים שעלו: ${latestSimulation.numbers.join(', ')} · מספר חזק: ${latestSimulation.strong}`;
-      actions.hidden = false;
-    });
+    function runSimulation() {
+      const draw = {...createDraw(), simulated: true};
+      result.textContent = `המספרים שעלו: ${draw.numbers.join(', ')} · מספר חזק: ${draw.strong}`;
+      return draw;
+    }
+
+    drawButton.addEventListener('click', runSimulation);
 
     document.getElementById('simulation-regular').addEventListener('click', () => {
-      if (!latestSimulation) return;
       const rows = [];
       const used = new Set([key(window.lotoForm.getFixedDraw().numbers)]);
       for (let attempt = 0; rows.length < window.lotoForm.count && attempt < 500; attempt++) {
-        const draw = attempt === 0 ? latestSimulation : createDraw();
+        const draw = createDraw();
         const rowKey = key(draw.numbers);
         if (used.has(rowKey)) continue;
         used.add(rowKey);
-        rows.push({...draw, source: 'הגרלה מדומה'});
+        rows.push({...draw, source: 'מילוי אקראי להדמיה'});
       }
       if (rows.length !== window.lotoForm.count) {
-        result.textContent = 'לא הצלחנו ליצור מספיק שורות שונות. צור הגרלה מדומה חדשה ונסה שוב.';
+        result.textContent = 'לא הצלחנו ליצור מספיק שורות שונות. נסה למלא שוב.';
         return;
       }
-      window.lotoForm.fill(rows, 'מולאו טבלאות 2–14 מההגרלה המדומה ומצירופים אקראיים נוספים. טבלה 1 נשמרה.', {simulationDraw: latestSimulation});
+      const draw = runSimulation();
+      window.lotoForm.fill(rows, 'מולאו טבלאות 2–14 בצירופים אקראיים. טבלה 1 נשמרה.', {simulationDraw: draw});
       const tab = document.getElementById(activeMode === 'past' ? 'past-tab' : 'new-tab');
       selectTab(tab, false);
       tab.focus();
     });
 
     document.getElementById('simulation-systematic').addEventListener('click', () => {
-      if (!latestSimulation) return;
-      const {numbers} = latestSimulation;
-      const extras = sampleNumbers(Number(size.value) - numbers.length, numbers);
-      window.lotoForm.fillSystematicFromSimulation([...numbers, ...extras], latestSimulation);
+      const form = {numbers: sampleNumbers(Number(size.value)), strong: Math.floor(Math.random() * 7) + 1};
+      window.lotoForm.fillSystematicFromSimulation(form, runSimulation());
       const tab = document.getElementById('systematic-tab');
       selectTab(tab, false);
       tab.focus();
@@ -162,6 +160,7 @@
     status.textContent = 'לא ניתן לטעון את ההיסטוריה. המילוי האוטומטי מושבת; אפשר למלא ידנית או לרענן ולנסות שוב.';
   }
 })();
+
 
 
 

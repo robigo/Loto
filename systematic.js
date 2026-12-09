@@ -269,11 +269,11 @@
     return draw;
   }
 
-  window.lotoForm.fillSystematicFromSimulation = (numbers, draw) => {
+  window.lotoForm.fillSystematicFromSimulation = ({numbers, strong: ticketStrong}, draw) => {
     size.value = String(numbers.length);
     selected.clear();
     numbers.forEach(number => selected.add(number));
-    strong = draw.strong;
+    strong = ticketStrong;
     simulatedTicketDraw = draw;
     checkedDraw = draw;
     updateComparison();
@@ -282,4 +282,5 @@
   checkedDraw = restoreCheckedTicket();
   render(checkedDraw);
 })();
+
 
